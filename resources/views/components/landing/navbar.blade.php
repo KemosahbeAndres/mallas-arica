@@ -22,6 +22,18 @@
         </ul>
 
         <div class="flex items-center gap-2">
+            {{-- Acceso al panel admin (admin.{APP_DOMAIN}). Solo usuarios ya dados de alta. --}}
+            <a
+                href="{{ route('admin.login') }}"
+                rel="nofollow"
+                class="border-ink/15 text-ink hover:border-ink/40 hidden items-center gap-1.5 rounded-full border px-4 py-2.5 text-sm font-semibold transition-colors sm:inline-flex"
+            >
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.5 20.118a7.5 7.5 0 0 1 15 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.5-1.632Z" />
+                </svg>
+                Ingresar
+            </a>
+
             <a
                 href="https://wa.me/56986455205"
                 target="_blank"
@@ -60,6 +72,9 @@
             <li><a href="#cotizador" @click="open = false" class="hover:text-ink">Cotizar</a></li>
             <li><a href="#galeria" @click="open = false" class="hover:text-ink">Galería</a></li>
             <li><a href="#faq" @click="open = false" class="hover:text-ink">FAQ</a></li>
+            <li>
+                <a href="{{ route('admin.login') }}" rel="nofollow" class="hover:text-ink">Ingresar</a>
+            </li>
             <li>
                 <a
                     href="https://wa.me/56986455205"

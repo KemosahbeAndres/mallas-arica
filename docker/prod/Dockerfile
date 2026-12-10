@@ -1,10 +1,11 @@
 # syntax=docker/dockerfile:1.7
 
-# Parche fijado a propósito (no usar la etiqueta flotante `8.4-fpm-alpine`): 8.4.27
-# corrige CVE-2026-109618/109619 (RCE sin autenticación, explotada en la red).
+# Parche fijado a propósito (no usar la etiqueta flotante `8.4-fpm-alpine`): 8.4.28
+# corrige CVE-2026-115560 (RCE por serializador de sesión) además de
+# CVE-2026-109618/109619 (RCE sin autenticación, corregidas en 8.4.27).
 # Subir este valor a mano en cada release de seguridad de PHP.
 # Debe ir antes del primer FROM para poder usarse en el FROM del runtime.
-ARG PHP_VERSION=8.4.27
+ARG PHP_VERSION=8.4.28
 
 # ---------- Stage 1: dependencias PHP (sin dev) ----------
 FROM composer:2 AS vendor
@@ -40,8 +41,8 @@ ARG APP_VERSION=dev
 ENV APP_VERSION=${APP_VERSION}
 
 # Guarda: el build falla si el PHP real es anterior al parche de seguridad.
-RUN php -r 'exit(version_compare(PHP_VERSION, "8.4.27", ">=") ? 0 : 1);' \
-    || { echo "PHP $(php -r 'echo PHP_VERSION;') < 8.4.27: vulnerable a CVE-2026-109618"; exit 1; }
+RUN php -r 'exit(version_compare(PHP_VERSION, "8.4.28", ">=") ? 0 : 1);' \
+    || { echo "PHP $(php -r 'echo PHP_VERSION;') < 8.4.28: vulnerable a CVE-2026-115560"; exit 1; }
 
 # Instalador oficial de extensiones: resuelve deps de compilación y limpia solo.
 COPY --from=mlocati/php-extension-installer:latest /usr/bin/install-php-extensions /usr/local/bin/

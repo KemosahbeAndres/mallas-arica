@@ -7,8 +7,9 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
-use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\InvalidStateException;
+use Laravel\Socialite\Two\User as SocialiteUser;
 use Mockery;
 use Tests\TestCase;
 
@@ -24,19 +25,24 @@ class GoogleLoginTest extends TestCase
         Configuracion::guardar('google_oauth.client_secret', 'test-client-secret');
     }
 
-    private function mockCuentaGoogle(string $email, string $googleId = 'google-123', ?string $refreshToken = 'refresh-token-test'): void
+    private function mockCuentaGoogle(?string $email, string $googleId = 'google-123', ?string $refreshToken = 'refresh-token-test', bool $verificado = true): void
     {
-        $cuenta = Mockery::mock(SocialiteUser::class);
-        $cuenta->shouldReceive('getEmail')->andReturn($email);
-        $cuenta->shouldReceive('getId')->andReturn($googleId);
-        $cuenta->token = 'access-token-test';
-        $cuenta->refreshToken = $refreshToken;
-        $cuenta->expiresIn = 3600;
+        $cuenta = (new SocialiteUser)
+            ->setRaw(['sub' => $googleId, 'email' => $email, 'email_verified' => $verificado])
+            ->map(['id' => $googleId, 'email' => $email])
+            ->setToken('access-token-test')
+            ->setRefreshToken($refreshToken)
+            ->setExpiresIn(3600);
 
+        $this->mockDriver(fn ($driver) => $driver->shouldReceive('user')->andReturn($cuenta));
+    }
+
+    private function mockDriver(callable $configurarUser): void
+    {
         $driver = Mockery::mock();
         $driver->shouldReceive('scopes')->andReturnSelf();
         $driver->shouldReceive('with')->andReturnSelf();
-        $driver->shouldReceive('user')->andReturn($cuenta);
+        $configurarUser($driver);
         $driver->shouldReceive('redirect')->andReturn(redirect('https://accounts.google.com/o/oauth2/auth'));
 
         Socialite::shouldReceive('driver')->with('google')->andReturn($driver);
@@ -93,6 +99,44 @@ class GoogleLoginTest extends TestCase
 
         $this->assertGuest();
         $this->assertDatabaseMissing('users', ['email_google' => 'desconocido@gmail.com']);
+    }
+
+    public function test_email_vacio_no_entra_como_usuario_sin_google_vinculado(): void
+    {
+        // where('email_google', null) sería IS NULL: debe rechazarse antes.
+        User::factory()->create(['email' => 'admin@mallasarica.cl', 'email_google' => null]);
+        $this->mockCuentaGoogle(null);
+
+        $this->getPublico('/auth/google/callback')
+            ->assertRedirect(route('admin.login'))
+            ->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+        $this->assertSame(1, User::count());
+    }
+
+    public function test_email_no_verificado_es_rechazado(): void
+    {
+        User::factory()->create(['email' => 'coli@mallasarica.cl', 'email_google' => 'coli@gmail.com']);
+        $this->mockCuentaGoogle('coli@gmail.com', verificado: false);
+
+        $this->getPublico('/auth/google/callback')
+            ->assertRedirect(route('admin.login'))
+            ->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+    }
+
+    public function test_fallo_de_oauth_vuelve_al_login_sin_error_500(): void
+    {
+        $this->mockDriver(fn ($driver) => $driver->shouldReceive('user')->andThrow(new InvalidStateException));
+
+        $this->getPublico('/auth/google/callback')
+            ->assertRedirect(route('admin.login'))
+            ->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+        $this->assertSame(0, User::count());
     }
 
     public function test_no_sobreescribe_google_id_ya_vinculado(): void

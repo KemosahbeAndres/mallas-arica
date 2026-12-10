@@ -19,6 +19,14 @@ class LandingPageTest extends TestCase
         $response->assertSee('Ventanas');
     }
 
+    public function test_el_navbar_enlaza_al_login_del_panel_admin(): void
+    {
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Ingresar')
+            ->assertSee(route('admin.login'), false);
+    }
+
     public function test_el_hero_y_nosotros_destacan_la_antiguedad_de_la_empresa(): void
     {
         $response = $this->get('/');

@@ -178,11 +178,11 @@ jobs:
 
       - name: Versión de PHP parchada
         run: |
-          # Mismo umbral que la guarda del Dockerfile (CVE-2026-109618/109619).
+          # Mismo umbral que la guarda del Dockerfile (CVE-2026-115560, 109618/109619).
           # Si sale una nueva release de seguridad, subir ambos valores.
           docker run --rm --entrypoint php "$IMAGE" -r '
             echo "PHP " . PHP_VERSION . PHP_EOL;
-            exit(version_compare(PHP_VERSION, "8.4.27", ">=") ? 0 : 1);'
+            exit(version_compare(PHP_VERSION, "8.4.28", ">=") ? 0 : 1);'
 
       - name: Extensiones PHP requeridas
         run: |

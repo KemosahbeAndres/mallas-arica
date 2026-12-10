@@ -1,6 +1,6 @@
 services:
   mariadb:
-    image: docker.io/library/mariadb:11
+    image: docker.io/library/mariadb:11.8.10  # >= 11.8.10: CVE-2026-107818/92262 y fixes de nov-2026
     container_name: mallas-arica-mariadb-dev
     restart: unless-stopped
     environment:

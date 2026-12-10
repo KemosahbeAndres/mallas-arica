@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
+use Throwable;
 
 /**
  * Login con Google del panel admin. Credenciales gestionadas por el
@@ -64,14 +65,31 @@ class GoogleLoginController extends Controller
     {
         $this->configurarDriver($config);
 
-        $cuentaGoogle = $this->driverConScope()->user();
+        try {
+            $cuentaGoogle = $this->driverConScope()->user();
+        } catch (Throwable $e) {
+            // State OAuth inválido/expirado, el usuario canceló en Google, o
+            // el code ya se usó: volver al login con un mensaje, no un 500.
+            report($e);
 
-        $usuario = User::where('email_google', $cuentaGoogle->getEmail())->first();
+            return $this->rechazar('No se pudo completar el inicio de sesión con Google. Intenta de nuevo.');
+        }
+
+        // Nunca buscar con un email vacío: where('email_google', null) se
+        // traduce a IS NULL y dejaría entrar como cualquier usuario sin
+        // cuenta de Google vinculada.
+        $email = trim((string) $cuentaGoogle->getEmail());
+
+        if ($email === '' || ! $this->emailVerificado($cuentaGoogle)) {
+            return $this->rechazar('La cuenta de Google no tiene un correo verificado.');
+        }
+
+        // Solo usuarios ya dados de alta en /admin/usuarios: aquí no se crea
+        // ninguna cuenta nueva, pase lo que pase.
+        $usuario = User::where('email_google', $email)->first();
 
         if (! $usuario) {
-            return redirect()->route('admin.login')->withErrors([
-                'email' => 'Esa cuenta de Google no está vinculada a ningún usuario del panel. Pide que la agreguen en tu perfil.',
-            ]);
+            return $this->rechazar('Esa cuenta de Google no está vinculada a ningún usuario del panel. Pide que la agreguen en tu perfil.');
         }
 
         if (! $usuario->google_id) {
@@ -122,6 +140,22 @@ class GoogleLoginController extends Controller
         request()->session()->regenerate();
 
         return redirect()->route('admin.resumen');
+    }
+
+    private function rechazar(string $mensaje): RedirectResponse
+    {
+        return redirect()->route('admin.login')->withErrors(['email' => $mensaje]);
+    }
+
+    /**
+     * Google entrega `email_verified` en el userinfo (OpenID). Si no viene
+     * o es false, se rechaza: un correo no verificado no prueba identidad.
+     */
+    private function emailVerificado(object $cuentaGoogle): bool
+    {
+        $raw = method_exists($cuentaGoogle, 'getRaw') ? (array) $cuentaGoogle->getRaw() : [];
+
+        return filter_var($raw['email_verified'] ?? $raw['verified_email'] ?? false, FILTER_VALIDATE_BOOL);
     }
 
     private function callbackUrl(): string
